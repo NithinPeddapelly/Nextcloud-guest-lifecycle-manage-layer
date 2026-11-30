@@ -1,30 +1,45 @@
 const { checkInactivity } = require("./inactivityCheck");
 const { checkExpiry } = require("./expiryCheck");
 
+const INTERVAL_MS = 3_600_000;
+
 /**
- * Runs the inactivity and expiry checks on a schedule. Every hour is a
- * reasonable default for a demo; tighten or loosen via the interval below.
+ * Wraps a job so a slow run is never overlapped by the next tick.
  */
-function startScheduledJobs() {
-  setInterval(async () => {
-    console.log("[jobs] Running inactivity check...");
-    try {
-      await checkInactivity();
-    } catch (error) {
-      console.error("[jobs] Inactivity check failed:", error);
+function guardedRunner(name, job) {
+  let running = false;
+  return async () => {
+    if (running) {
+      console.warn(`[jobs] ${name} still running, skipping this tick`);
+      return;
     }
-  }, 3_600_000);
-
-  setInterval(async () => {
-    console.log("[jobs] Running expiry check...");
+    running = true;
+    console.log(`[jobs] Running ${name}...`);
     try {
-      await checkExpiry();
+      await job();
     } catch (error) {
-      console.error("[jobs] Expiry check failed:", error);
+      console.error(`[jobs] ${name} failed:`, error);
+    } finally {
+      running = false;
     }
-  }, 3_600_000);
-
-  console.log("[jobs] Scheduled jobs registered (hourly).");
+  };
 }
 
-module.exports = { startScheduledJobs };
+/**
+ * Runs the inactivity and expiry checks on a schedule. Every hour is a
+ * reasonable default for a demo; tighten or loosen via INTERVAL_MS above.
+ * Returns a function that stops both timers.
+ */
+function startScheduledJobs() {
+  const inactivityTimer = setInterval(guardedRunner("inactivity check", checkInactivity), INTERVAL_MS);
+  const expiryTimer = setInterval(guardedRunner("expiry check", checkExpiry), INTERVAL_MS);
+
+  console.log("[jobs] Scheduled jobs registered (hourly).");
+
+  return () => {
+    clearInterval(inactivityTimer);
+    clearInterval(expiryTimer);
+  };
+}
+
+module.exports = { startScheduledJobs, guardedRunner };
