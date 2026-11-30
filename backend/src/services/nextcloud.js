@@ -13,13 +13,14 @@ const headers = {
   Authorization: "Basic " + Buffer.from(user + ":" + password).toString("base64"),
 };
 
-async function request(path) {
+async function request(path, method = "GET") {
   let res;
   try {
     const url = new URL(baseUrl);
     url.pathname = `${url.pathname.replace(/\/+$/, "")}/${path.replace(/^\/+/, "")}`;
     url.search = "format=json";
     res = await fetch(url, {
+      method,
       headers,
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
@@ -57,4 +58,21 @@ async function listGuestUserIds() {
   return data?.ocs?.data?.users || [];
 }
 
-module.exports = { getUser, listGuestUserIds };
+/**
+ * Changes whether a guest account can log in. Uses the provisioning API's
+ * disable/enable calls, which are reversible and idempotent (verified against
+ * the local instance, see media/context/architecture-context.md). The account,
+ * its shares and its history are left alone; deleting a user is never done here.
+ */
+async function setUserEnabled(userId, enabled) {
+  const action = enabled ? "enable" : "disable";
+  const data = await request(`/ocs/v2.php/cloud/users/${encodeURIComponent(userId)}/${action}`, "PUT");
+  if (data?.ocs?.meta?.statuscode !== 200) {
+    throw new Error(`Nextcloud ${action} was not accepted for ${userId}`);
+  }
+}
+
+const disableUser = (userId) => setUserEnabled(userId, false);
+const enableUser = (userId) => setUserEnabled(userId, true);
+
+module.exports = { getUser, listGuestUserIds, disableUser, enableUser };

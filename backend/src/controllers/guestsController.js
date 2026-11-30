@@ -116,7 +116,9 @@ async function registerGuest(req, res) {
 
 /**
  * PATCH /api/guests/:id/review
- * Records a review decision: renew, revoke, or keep as-is.
+ * Records a review decision: renew, revoke, or keep as-is. Revoke also
+ * disables the guest's Nextcloud account; retrying a failed revoke is safe
+ * because disable is idempotent.
  */
 async function reviewGuest(req, res) {
   const { id } = req.params;
@@ -133,6 +135,32 @@ async function reviewGuest(req, res) {
 
   if (decision === "renew" && !isValidDate(new_expires_at)) {
     return res.status(400).json({ error: "new_expires_at must be a valid date" });
+  }
+
+  // A revoke must reach Nextcloud first. If the account cannot be disabled
+  // there, nothing is written here, so the dashboard never shows a guest as
+  // revoked while they can still log in.
+  if (decision === "revoke") {
+    let nextcloudUserId;
+    try {
+      const { rows } = await pool.query("SELECT nextcloud_user_id FROM guests WHERE id = $1", [id]);
+      if (rows.length === 0) {
+        return res.status(404).json({ error: "Guest not found" });
+      }
+      nextcloudUserId = rows[0].nextcloud_user_id;
+    } catch (err) {
+      console.error(err);
+      return res.status(500).json({ error: "Failed to review guest" });
+    }
+
+    try {
+      await nextcloud.disableUser(nextcloudUserId);
+    } catch (err) {
+      console.error(`[revoke] Nextcloud disable failed for guest ${id}:`, err.message);
+      return res
+        .status(502)
+        .json({ error: "Could not disable the guest in Nextcloud, so the guest was not revoked" });
+    }
   }
 
   let client;
