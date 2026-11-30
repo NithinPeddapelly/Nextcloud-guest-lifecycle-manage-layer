@@ -1,5 +1,6 @@
 const { pool } = require("../config/db");
 const nextcloud = require("../services/nextcloud");
+const { mapWithConcurrency } = require("../util/concurrency");
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -11,17 +12,40 @@ function isValidDate(value) {
   return typeof value === "string" && value.trim() !== "" && !Number.isNaN(Date.parse(value));
 }
 
+const DEFAULT_PAGE_SIZE = 50;
+const MAX_PAGE_SIZE = 200;
+const NEXTCLOUD_CONCURRENCY = 5;
+
+function parseNonNegativeInt(value, fallback) {
+  if (value === undefined) return fallback;
+  const n = Number(value);
+  return Number.isInteger(n) && n >= 0 ? n : null;
+}
+
 /**
- * GET /api/guests
+ * GET /api/guests?limit=50&offset=0
  * Combines our own lifecycle state with live data from Nextcloud
  * (display name, email, lastLogin) for every tracked guest.
  */
 async function listGuests(req, res) {
-  try {
-    const { rows } = await pool.query("SELECT * FROM guests ORDER BY created_at DESC");
+  const limit = parseNonNegativeInt(req.query.limit, DEFAULT_PAGE_SIZE);
+  const offset = parseNonNegativeInt(req.query.offset, 0);
+  if (limit === null || limit < 1 || limit > MAX_PAGE_SIZE || offset === null) {
+    return res
+      .status(400)
+      .json({ error: `limit must be 1-${MAX_PAGE_SIZE} and offset must be >= 0` });
+  }
 
-    const enriched = await Promise.all(
-      rows.map(async (guest) => {
+  try {
+    const { rows } = await pool.query(
+      "SELECT * FROM guests ORDER BY created_at DESC, id LIMIT $1 OFFSET $2",
+      [limit, offset]
+    );
+
+    const enriched = await mapWithConcurrency(
+      rows,
+      NEXTCLOUD_CONCURRENCY,
+      async (guest) => {
         try {
           const live = await nextcloud.getUser(guest.nextcloud_user_id);
           return {
@@ -35,7 +59,7 @@ async function listGuests(req, res) {
           // DB record anyway, flagged, rather than dropping it silently.
           return { ...guest, nextcloud_lookup_failed: true };
         }
-      })
+      }
     );
 
     res.json(enriched);
