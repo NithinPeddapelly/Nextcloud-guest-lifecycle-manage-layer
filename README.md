@@ -34,7 +34,7 @@ Current stack:
 - Node.js 20 and Express
 - PostgreSQL 16
 - Nextcloud OCS API
-- React (Vite) — frontend starts after the backend core works
+- React (Vite) dashboard in `frontend/` (see `frontend/README.md`)
 - Docker Compose
 - Hourly in-process scheduler (built-in `setInterval`)
 
