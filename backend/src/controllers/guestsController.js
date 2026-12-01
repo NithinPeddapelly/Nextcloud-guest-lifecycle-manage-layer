@@ -70,6 +70,37 @@ async function listGuests(req, res) {
 }
 
 /**
+ * GET /api/guests/owners
+ * Internal Nextcloud users that can be picked as a guest's owner.
+ */
+async function listOwners(req, res) {
+  try {
+    res.json(await nextcloud.listInternalUsers());
+  } catch (err) {
+    console.error(err);
+    res.status(502).json({ error: "Could not load owners from Nextcloud" });
+  }
+}
+
+/**
+ * GET /api/guests/untracked
+ * Guests that exist in Nextcloud but are not registered for lifecycle tracking yet.
+ */
+async function listUntracked(req, res) {
+  try {
+    const [accounts, { rows }] = await Promise.all([
+      nextcloud.listGuestAccounts(),
+      pool.query("SELECT nextcloud_user_id FROM guests"),
+    ]);
+    const tracked = new Set(rows.map((r) => r.nextcloud_user_id));
+    res.json(accounts.filter((a) => !tracked.has(a.id)));
+  } catch (err) {
+    console.error(err);
+    res.status(502).json({ error: "Could not load guests from Nextcloud" });
+  }
+}
+
+/**
  * POST /api/guests
  * Registers lifecycle tracking for a guest that already exists in Nextcloud.
  * This does NOT create the Nextcloud guest account itself — that still
@@ -221,4 +252,4 @@ async function getGuestHistory(req, res) {
   }
 }
 
-module.exports = { listGuests, registerGuest, reviewGuest, getGuestHistory };
+module.exports = { listGuests, listOwners, listUntracked, registerGuest, reviewGuest, getGuestHistory };

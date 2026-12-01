@@ -20,6 +20,8 @@ export function createApi(token) {
 
   return {
     listGuests: (limit = 50, offset = 0) => request(`/api/guests?limit=${limit}&offset=${offset}`),
+    listUntracked: () => request("/api/guests/untracked"),
+    listOwners: () => request("/api/guests/owners"),
     registerGuest: (data) => request("/api/guests", { method: "POST", body: JSON.stringify(data) }),
     reviewGuest: (id, data) =>
       request(`/api/guests/${id}/review`, { method: "PATCH", body: JSON.stringify(data) }),
