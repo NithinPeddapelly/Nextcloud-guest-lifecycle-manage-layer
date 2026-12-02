@@ -1,19 +1,21 @@
-Frontend
+# Frontend
 
-This is the dashboard for the Nextcloud Guest Lifecycle Manager.
+React (Vite) admin dashboard for the Nextcloud Guest Lifecycle Manager. It only shows what the backend API provides.
 
-The idea is to have one place where we can see guest accounts and manage their access without having to check everything manually in Nextcloud.
+- **Dashboard**: summary counts (active, in review, expired, revoked), a guest table with search by name or email and a status filter, and a Register guest dialog.
+- **Reviews**: guests flagged for review, each with the reason it was flagged, last login, expiry, owner and purpose. Renew (needs a new expiry date), Keep, or Revoke (confirmed in a dialog). Every decision can carry a reason.
+- **Guest detail**: the guest's fields and full history, newest first, with the same decision actions.
 
-I'm keeping the frontend relatively simple for now. The main focus of the project is the backend and the lifecycle management logic, so the dashboard just needs to make those features easy to use and demonstrate how everything works together.
+Revoking a guest also disables their account in Nextcloud. If Nextcloud cannot be reached the guest stays unrevoked and an error is shown.
 
-What we're planning
+The look follows the Apple design language: system fonts, grayscale surfaces with one accent colour, light and dark themes from the system setting, no UI or icon library. All colours are tokens at the top of `src/styles.css`.
 
-- Guest list — View guest accounts and their access information.
-- Access review — Review guests and decide whether to keep, renew or revoke their access.
-- History — View previous lifecycle management actions.
+## Development
 
-These features will be added as the backend API becomes available.
+```
+cp .env.example .env
+npm install
+npm run dev     # http://localhost:3000
+```
 
-Development
-
-The frontend will use React with Vite.
+Sign in with the backend `ADMIN_TOKEN`; it is kept in `sessionStorage` only. The backend must list `http://localhost:3000` in `CORS_ORIGIN`, and `VITE_API_URL` points at the backend (default `http://localhost:4000`).

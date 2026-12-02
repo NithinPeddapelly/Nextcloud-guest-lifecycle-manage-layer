@@ -99,7 +99,7 @@ test("guest routes fail closed without a configured or valid admin token", () =>
 
   const routeLayers = router.stack.filter((layer) => layer.route);
   assert.equal(router.stack[0].handle, requireAdmin);
-  assert.equal(routeLayers.length, 4);
+  assert.equal(routeLayers.length, 6);
   if (original === undefined) delete process.env.ADMIN_TOKEN;
   else process.env.ADMIN_TOKEN = original;
 });
