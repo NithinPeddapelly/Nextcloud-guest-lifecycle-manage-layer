@@ -80,7 +80,7 @@ test("guest routes fail closed without a configured or valid admin token", () =>
   requireAdmin(request(), res, () => assert.fail("missing token must not continue"));
   assert.equal(res.statusCode, 401);
 
-  process.env.ADMIN_TOKEN = "expected-token";
+  process.env.ADMIN_TOKEN = "expected-token-1234";
   const invalid = response();
   requireAdmin(request({}, { authorization: "Bearer caller-token" }), invalid, () => {
     assert.fail("invalid token must not continue");
@@ -88,7 +88,7 @@ test("guest routes fail closed without a configured or valid admin token", () =>
   assert.equal(invalid.statusCode, 401);
 
   const valid = response();
-  const validRequest = request({}, { authorization: "Bearer expected-token" });
+  const validRequest = request({}, { authorization: "Bearer expected-token-1234" });
   let continued = false;
   requireAdmin(validRequest, valid, () => {
     continued = true;
@@ -364,4 +364,21 @@ test("Nextcloud requests use a finite timeout and expose timeout failures cleanl
   } finally {
     global.fetch = originalFetch;
   }
+});
+
+test("a missing or too-short admin token is reported and refuses every request", () => {
+  const { adminTokenProblem } = require("../src/middleware/adminAuth");
+  assert.match(adminTokenProblem(""), /not set/);
+  assert.match(adminTokenProblem("short"), /shorter than 16/);
+  assert.equal(adminTokenProblem("a-token-long-enough"), null);
+
+  const original = process.env.ADMIN_TOKEN;
+  process.env.ADMIN_TOKEN = "short";
+  const res = response();
+  requireAdmin(request({}, { authorization: "Bearer short" }), res, () => {
+    assert.fail("a too-short token must not authenticate");
+  });
+  assert.equal(res.statusCode, 401);
+  if (original === undefined) delete process.env.ADMIN_TOKEN;
+  else process.env.ADMIN_TOKEN = original;
 });
