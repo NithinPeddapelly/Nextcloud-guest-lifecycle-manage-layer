@@ -5,6 +5,7 @@ const cors = require("cors");
 const { pool } = require("./config/db");
 const guestsRouter = require("./routes/guests");
 const { startScheduledJobs } = require("./jobs");
+const { adminTokenProblem } = require("./middleware/adminAuth");
 
 const app = express();
 
@@ -26,6 +27,11 @@ app.get("/health", async (req, res) => {
   }
 });
 app.use("/api/guests", guestsRouter);
+
+const tokenProblem = adminTokenProblem();
+if (tokenProblem) {
+  console.warn(`[auth] ${tokenProblem}: all /api/guests requests will be refused with 401.`);
+}
 
 const PORT = process.env.PORT || 4000;
 let stopJobs = () => {};
